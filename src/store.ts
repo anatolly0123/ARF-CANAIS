@@ -109,7 +109,13 @@ export function useStore(user: User | null) {
 
   const [overdueMessage, setOverdueMessage] = useState<string>(() => {
     const saved = localStorage.getItem('arf_overdue_message');
-    const defaultMsg = 'Olá *{nome}*! 👋\n\nPassando para avisar que seu acesso IPTV está {dias}. ⚠️\n\nGostaria de renovar seu acesso com a gente agora? 😊';
+    const defaultMsg = 'Olá *{nome}*! 👋\n\nPassando para avisar que seu acesso IPTV está {dias}. ⚠️\n\nGostaria de saber se você vai renovar seu acesso ou não? Se não for renovar, por favor nos avise, pois precisamos para o controle interno dos clientes. 😊';
+    
+    // Force update if the saved message still contains the old text they want removed
+    if (saved && saved.includes('Gostaria de renovar seu acesso com a gente agora')) {
+      return defaultMsg;
+    }
+
     return saved || defaultMsg;
   });
 
@@ -239,7 +245,13 @@ export function useStore(user: User | null) {
             setWhatsappMessage(msg);
           }
           if (settingsData.renewal_message || (settingsData as any).renewalMessage) setRenewalMessage(settingsData.renewal_message || (settingsData as any).renewalMessage);
-          if (settingsData.overdue_message || (settingsData as any).overdueMessage) setOverdueMessage(settingsData.overdue_message || (settingsData as any).overdueMessage);
+          if (settingsData.overdue_message || (settingsData as any).overdueMessage) {
+            let msg = settingsData.overdue_message || (settingsData as any).overdueMessage;
+            if (msg.includes('Gostaria de renovar seu acesso com a gente agora')) {
+              msg = 'Olá *{nome}*! 👋\n\nPassando para avisar que seu acesso IPTV está {dias}. ⚠️\n\nGostaria de saber se você vai renovar seu acesso ou não? Se não for renovar, por favor nos avise, pois precisamos para o controle interno dos clientes. 😊';
+            }
+            setOverdueMessage(msg);
+          }
           if (settingsData.today_message || (settingsData as any).todayMessage) setTodayMessage(settingsData.today_message || (settingsData as any).todayMessage);
           if (settingsData.test_message || (settingsData as any).testMessage) setTestMessage(settingsData.test_message || (settingsData as any).testMessage);
           if (settingsData.app_icon || (settingsData as any).appIcon) setAppIcon(settingsData.app_icon || (settingsData as any).appIcon);

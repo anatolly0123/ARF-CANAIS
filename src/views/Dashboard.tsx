@@ -341,7 +341,7 @@ export function Dashboard({ customers, servers, plans, whatsappMessage, updateCu
                   <div className="text-xs text-gray-400 bg-white/5 px-2 py-1 rounded-md">{stat.active} ativos</div>
                 </div>
                 <div className="space-y-3">
-                  {Object.values(stat.currencies).map((curr, cIdx) => (
+                  {Object.values(stat.currencies).map((curr: any, cIdx) => (
                     <div key={cIdx} className="grid grid-cols-2 gap-3">
                       <div className="bg-[#0f0f0f] p-3 rounded-xl border border-white/5">
                         <div className="text-[10px] uppercase tracking-wider text-gray-500 mb-1">Custo ({getCurrencyCode(curr.country)})</div>
