@@ -34,7 +34,7 @@ small{color:#8d8a99;display:block;margin-top:16px}
 <button id="enviar">Enviar para a TV</button>
 <p id="msg" role="status"></p>
 </section>
-<small>O link é cifrado antes de sair deste celular. Página versão 2.</small>
+<small>O link é cifrado antes de sair deste celular. Página versão 3.</small>
 </main>
 <script>
 var $=function(id){return document.getElementById(id)};
@@ -56,7 +56,12 @@ function tentar(url,opcoes){return fetch(url,opcoes).then(function(r){if(!r.ok)t
 $('enviar').onclick=function(){
   var url=montar(),k;
   if(!url){avisa(porConta?'Preencha servidor, usuário e senha.':'Cole um link que comece com http.');return}
-  try{url=encodeURI(decodeURI(url));k=atob(chave)}catch(e){avisa('Código inválido. Leia o QR Code de novo.');return}
+  try{url=encodeURI(decodeURI(url))}catch(e){url=url.replace(/ /g,'%20')}
+  try{
+    var limpa=chave;try{limpa=decodeURIComponent(chave)}catch(e){}
+    k=atob(limpa.replace(/ /g,'+').replace(/[^A-Za-z0-9+\/]/g,''));
+  }catch(e){k=''}
+  if(k.length!==220){avisa('O QR Code chegou incompleto ('+k.length+' de 220). Leia com a câmera do celular e abra no Chrome.');return}
   if(url.length>k.length){avisa('Link grande demais ('+url.length+' caracteres). Use usuário e senha.');return}
   var c='';for(var i=0;i<k.length;i++)c+=String.fromCharCode(k.charCodeAt(i)^(url.charCodeAt(i)||0));
   c=btoa(c);$('enviar').disabled=true;avisa('Enviando...');
