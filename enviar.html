@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enviar lista para a TV</title>
+<style>
+body{margin:0;background:#05030a;color:#f4f4f6;font:17px system-ui,sans-serif;text-align:center}
+main{max-width:440px;margin:auto;padding:32px 18px}
+h1{color:#c84bff;font-size:1.4rem}
+textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:14px;margin:8px 0;border-radius:10px;border:1px solid #ffffff30;background:#130f1f;color:#fff}
+button{background:linear-gradient(90deg,#4b0fc4,#b12bff);font-weight:700;border:0}
+</style>
+</head>
+<body>
+<main>
+<h1>ARF Play</h1>
+<p>Cole o link M3U para enviar à TV.</p>
+<textarea id="link" rows="5" placeholder="http://servidor/get.php?username=...&password=..."></textarea>
+<button id="enviar">Enviar para a TV</button>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const [canal,chave64]=location.hash.slice(1).split('.');
+if(!chave64)$('msg').textContent='Abra esta página lendo o QR Code da TV.';
+$('enviar').onclick=async()=>{
+  const url=$('link').value.trim();
+  if(!chave64)return;
+  const k=Uint8Array.from(atob(chave64),c=>c.charCodeAt(0));
+  if(!/^https?:\/\/\S+$/.test(url)||url.length>k.length||/[^\x21-\x7e]/.test(url)){$('msg').textContent='Confira o link. Ele deve começar com http e ter até '+k.length+' caracteres.';return}
+  const cifrado=btoa(String.fromCharCode(...k.map((b,i)=>b^(url.charCodeAt(i)||0))));
+  $('msg').textContent='Enviando...';
+  try{
+    const r=await fetch('https://ntfy.sh/'+canal,{method:'POST',body:cifrado});
+    if(!r.ok)throw 0;
+    $('msg').textContent='Enviado. Olhe a TV.';$('link').value='';$('enviar').disabled=true;
+  }catch(e){$('msg').textContent='Não foi possível enviar. Confira a internet e tente de novo.'}
+};
+</script>
+</body>
+</html>
