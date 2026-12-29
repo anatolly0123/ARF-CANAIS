@@ -34,9 +34,31 @@ small{color:#8d8a99;display:block;margin-top:16px}
 <button id="enviar">Enviar para a TV</button>
 <p id="msg" role="status"></p>
 </section>
-<small>O link é cifrado antes de sair deste celular. Página versão 3.</small>
+<small>O link é cifrado antes de sair deste celular. Página versão 4.</small>
 </main>
 <script>
+// canais reserva (MQTT sobre WebSocket seguro); só trafega texto já cifrado
+var CANAIS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+function ligar(url,topico,enviar,ao){
+  var ws=new WebSocket(url,'mqtt');ws.binaryType='arraybuffer';
+  function txt(s){var b=[s.length>>8,s.length&255];for(var i=0;i<s.length;i++)b.push(s.charCodeAt(i)&255);return b}
+  function manda(tipo,c){var h=[tipo],n=c.length;do{var d=n%128;n=Math.floor(n/128);h.push(n?d|128:d)}while(n);ws.send(new Uint8Array(h.concat(c)))}
+  ws.onopen=function(){manda(16,txt('MQTT').concat([4,2,0,60],txt('arf'+Math.random().toString(36).slice(2,12))))};
+  var resto=[];
+  ws.onmessage=function(e){
+    var b=resto.concat([].slice.call(new Uint8Array(e.data))),i=0;
+    while(i<b.length){
+      var j=i+1,n=0,m=1,d=128,tipo=b[i];while(d&128&&j<b.length){d=b[j++];n+=(d&127)*m;m*=128}
+      if(d&128||j+n>b.length)break;
+      var c=b.slice(j,j+n);i=j+n;
+      if(tipo>>4===2){if(enviar!==null)manda(51,txt(topico).concat([0,1],[].slice.call(txt(enviar),2)));else manda(130,[0,1].concat(txt(topico),[0]))}
+      else if(tipo>>4===4)ao('ok');
+      else if(tipo>>4===3){var t=c[0]*256+c[1],s='';for(var k=2+t+((tipo&6)?2:0);k<c.length;k++)s+=String.fromCharCode(c[k]);if(s)ao(s)}
+    }
+    resto=b.slice(i);
+  };
+  return ws;
+}
 var $=function(id){return document.getElementById(id)};
 var p=location.hash.slice(1).split('.'),canal=p[0],chave=p[1],porConta=false;
 function avisa(t){$('msg').textContent=t}
@@ -65,12 +87,14 @@ $('enviar').onclick=function(){
   if(url.length>k.length){avisa('Link grande demais ('+url.length+' caracteres). Use usuário e senha.');return}
   var c='';for(var i=0;i<k.length;i++)c+=String.fromCharCode(k.charCodeAt(i)^(url.charCodeAt(i)||0));
   c=btoa(c);$('enviar').disabled=true;avisa('Enviando...');
-  var base='https://ntfy.sh/'+canal;
-  tentar(base,{method:'POST',body:c})
-    .catch(function(){return tentar(base+'/publish?message='+encodeURIComponent(c))})
-    .then(function(){avisa('✓ Enviado! Olhe a TV. Se ela não mudar, gere um novo QR Code.')})
-    .catch(function(e){avisa('Não foi possível enviar ('+e.message+'). Troque entre Wi-Fi e dados móveis e tente de novo.')})
-    .then(function(){$('enviar').disabled=false});
+  var base='https://ntfy.sh/'+canal,feito=false,falhas=0,abertos=[];
+  function deu(){if(feito)return;feito=true;$('enviar').disabled=false;avisa('✓ Enviado! Olhe a TV. Se ela não mudar, atualize o app da TV e gere um novo QR Code.')}
+  function nao(){if(++falhas===3&&!feito){$('enviar').disabled=false;avisa('Nenhum canal conectou. Troque entre Wi-Fi e dados móveis, desligue VPN ou bloqueador e tente de novo.')}}
+  tentar(base,{method:'POST',body:c}).catch(function(){return tentar(base+'/publish?message='+encodeURIComponent(c))}).then(deu,nao);
+  CANAIS.forEach(function(u){
+    var ok=false,caiu=false;function falha(){if(!ok&&!caiu){caiu=true;nao()}}
+    try{var w=ligar(u,'arfplay/'+canal,c,function(){ok=true;deu();w.close()});w.onerror=w.onclose=falha;setTimeout(falha,12000)}catch(e){falha()}
+  });
 };
 </script>
 </body>
